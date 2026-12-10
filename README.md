@@ -1,1 +1,37 @@
-# video-making-
+# Remotion Render Dashboard
+
+A small Arabic-language web dashboard that accepts a Remotion project ZIP, starts a GitHub Actions render, tracks its status, and downloads the finished video artifact.
+
+## What it supports
+
+- Upload a ZIP file of a **Remotion project** (maximum 40 MB).
+- Render the first composition discovered in the project using the supplied entry-point path (default: `src/index.ts`).
+- Download the rendered `video.mp4` as a ZIP artifact from the dashboard.
+- Track one most-recent job per browser session.
+
+It does not convert arbitrary files or arbitrary video-editing projects. The ZIP must contain a Node.js `package.json`, a working Remotion setup, and its dependencies. Rendering user-provided code executes that code in a GitHub-hosted runner; only upload projects you trust, and do not include credentials in them.
+
+## GitHub configuration
+
+1. Enable GitHub Actions for this repository.
+2. Create a fine-grained personal access token limited to this repository with **Contents: read and write**, **Actions: read and write**, and **Metadata: read** permissions. Keep it only in the web host's server-side environment; never put it in browser code or commit it.
+3. Configure the web app with:
+
+   ```env
+   GITHUB_OWNER=abdallh10055
+   GITHUB_REPO=video-making-
+   GITHUB_TOKEN=<fine-grained-token>
+   APP_PASSWORD=<long-random-password>
+   ```
+
+4. Deploy this Next.js app to a Node.js host that supports server routes and request bodies up to at least 41 MB. GitHub Pages alone cannot run these authenticated server endpoints. For local use, copy `.env.example` to `.env.local`, fill in the values, then run `npm install && npm run dev`.
+5. Open the deployed site and sign in with `APP_PASSWORD`. Upload a ZIP with its Remotion entry file path. For example, the ZIP's top level may contain `package.json` and `src/index.ts`.
+
+The workflow is `.github/workflows/render.yml`. It renders on GitHub Actions and stores the MP4 as an artifact for seven days. The dashboard streams the artifact ZIP to the browser; extract it to get `video.mp4`.
+
+## Operational notes
+
+- The API stores each uploaded source archive on a dedicated `render/<job-id>` branch in this repository. These branches and archives are retained; remove them periodically if you need to reclaim repository storage.
+- GitHub Actions usage and artifact storage are subject to the repository's plan and quota.
+- The app uses a shared password rather than per-user accounts. Use HTTPS and a strong password, and restrict access to the deployed URL if it will be shared.
+- Upload limits on serverless hosts may be lower than this app's 40 MB limit. Choose a host whose request-body limit supports the configured maximum.
