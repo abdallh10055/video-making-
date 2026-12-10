@@ -5,7 +5,7 @@ A small Arabic-language web dashboard that accepts a Remotion project ZIP, start
 ## What it supports
 
 - Upload a ZIP file of a **Remotion project** (maximum 40 MB).
-- Render the first composition discovered in the project using the supplied entry-point path (default: `src/index.ts`).
+- Render the composition whose exact `id` is supplied with the entry-point path (defaults: `src/index.ts` and `Composition`).
 - Download the rendered `video.mp4` as a ZIP artifact from the dashboard.
 - Track one most-recent job per browser session.
 
@@ -25,7 +25,7 @@ It does not convert arbitrary files or arbitrary video-editing projects. The ZIP
    ```
 
 4. Deploy this Next.js app to a Node.js host that supports server routes and request bodies up to at least 41 MB. GitHub Pages alone cannot run these authenticated server endpoints. For local use, copy `.env.example` to `.env.local`, fill in the values, then run `npm install && npm run dev`.
-5. Open the deployed site and sign in with `APP_PASSWORD`. Upload a ZIP with its Remotion entry file path. For example, the ZIP's top level may contain `package.json` and `src/index.ts`.
+5. Open the deployed site and sign in with `APP_PASSWORD`. Upload a ZIP with its Remotion entry file path and the exact `id` passed to `<Composition>`. For example, the ZIP's top level may contain `package.json` and `src/index.ts`, while the composition ID is `Composition`.
 
 The workflow is `.github/workflows/render.yml`. It renders on GitHub Actions and stores the MP4 as an artifact for seven days. The dashboard streams the artifact ZIP to the browser; extract it to get `video.mp4`.
 

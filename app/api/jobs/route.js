@@ -20,6 +20,7 @@ export async function POST(request) {
   const form = await request.formData();
   const file = form.get("project");
   const entryPoint = String(form.get("entryPoint") || "src/index.ts").trim();
+  const compositionId = String(form.get("compositionId") || "Composition").trim();
 
   if (!(file instanceof File) || !file.size) {
     return Response.json({ error: "اختر ملف ZIP صالحًا." }, { status: 400 });
@@ -32,6 +33,9 @@ export async function POST(request) {
   }
   if (!/^[\w./-]{1,160}$/.test(entryPoint) || entryPoint.startsWith("/") || entryPoint.split("/").includes("..")) {
     return Response.json({ error: "مسار ملف الدخول غير صالح." }, { status: 400 });
+  }
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(compositionId)) {
+    return Response.json({ error: "معرّف الـComposition غير صالح." }, { status: 400 });
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
@@ -67,7 +71,7 @@ export async function POST(request) {
     });
     await github("/actions/workflows/render.yml/dispatches", {
       method: "POST",
-      body: JSON.stringify({ ref: branch, inputs: { job_id: id, archive_path: path, entry_point: entryPoint } }),
+      body: JSON.stringify({ ref: branch, inputs: { job_id: id, archive_path: path, entry_point: entryPoint, composition_id: compositionId } }),
     });
 
     return Response.json({ id, status: "queued", message: "تم رفع المشروع وإرسال المهمة إلى GitHub Actions." }, { status: 202 });
