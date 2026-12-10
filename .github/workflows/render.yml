@@ -1,0 +1,112 @@
+name: Render Remotion project
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Dashboard render job identifier
+        required: true
+        type: string
+      archive_path:
+        description: Repository path to the uploaded ZIP archive
+        required: true
+        type: string
+      entry_point:
+        description: Remotion entry point inside the extracted project
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remotion-render-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout uploaded project archive
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Safely extract project
+        env:
+          ARCHIVE_PATH: ${{ inputs.archive_path }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import zipfile
+
+          archive = pathlib.Path(os.environ["ARCHIVE_PATH"])
+          destination = pathlib.Path("render-work/project").resolve()
+          destination.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(archive) as source:
+              if len(source.infolist()) > 10000:
+                  raise SystemExit("The ZIP contains too many files.")
+              expanded_size = sum(item.file_size for item in source.infolist())
+              if expanded_size > 1073741824:
+                  raise SystemExit("The extracted project must be smaller than 1 GiB.")
+              for item in source.infolist():
+                  name = pathlib.PurePosixPath(item.filename)
+                  if name.is_absolute() or ".." in name.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+                  target = (destination / pathlib.Path(*name.parts)).resolve()
+                  if not target.is_relative_to(destination):
+                      raise SystemExit(f"Unsafe ZIP path: {item.filename}")
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with source.open(item) as source_file, target.open("wb") as target_file:
+                          target_file.write(source_file.read())
+          PY
+
+      - name: Install project dependencies
+        working-directory: render-work/project
+        run: |
+          if [ ! -f package.json ]; then
+            echo "::error::The ZIP must contain a package.json at its root."
+            exit 1
+          fi
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Prepare browser
+        working-directory: render-work/project
+        run: npx remotion browser ensure
+
+      - name: Render video
+        working-directory: render-work/project
+        env:
+          ENTRY_POINT: ${{ inputs.entry_point }}
+        run: |
+          if [ ! -f "$ENTRY_POINT" ]; then
+            echo "::error::Entry point not found: $ENTRY_POINT"
+            exit 1
+          fi
+          mkdir -p out
+          npx remotion compositions "$ENTRY_POINT" --json > /tmp/remotion-compositions.json
+          COMPOSITION_ID="$(node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/remotion-compositions.json","utf8")); const item=Array.isArray(data)?data[0]:data.compositions?.[0]; if (!item?.id) process.exit(1); process.stdout.write(item.id);')"
+          npx remotion render "$ENTRY_POINT" "$COMPOSITION_ID" out/video.mp4 --log=error
+          test -s out/video.mp4
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-job-${{ inputs.job_id }}
+          path: render-work/project/out/video.mp4
+          if-no-files-found: error
+          retention-days: 7
