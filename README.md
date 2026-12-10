@@ -6,6 +6,10 @@ A small Arabic-language web dashboard that accepts a Remotion project ZIP, start
 
 - Upload a ZIP file of a **Remotion project** (maximum 40 MB).
 - Render the composition whose exact `id` is supplied with the entry-point path (defaults: `src/index.ts` and `Composition`).
+- Allow up to 240 minutes per GitHub Actions render.
+- Install optional Python dependencies from `requirements.txt`.
+- Run `scripts/pre_render.py` automatically when present, to generate or prepare audio and assets before Remotion starts.
+- Provide FFmpeg and Liberation fonts on the runner.
 - Download the rendered `video.mp4` as a ZIP artifact from the dashboard.
 - Track one most-recent job per browser session.
 
@@ -28,6 +32,8 @@ It does not convert arbitrary files or arbitrary video-editing projects. The ZIP
 5. Open the deployed site and sign in with `APP_PASSWORD`. Upload a ZIP with its Remotion entry file path and the exact `id` passed to `<Composition>`. For example, the ZIP's top level may contain `package.json` and `src/index.ts`, while the composition ID is `Composition`.
 
 The workflow is `.github/workflows/render.yml`. It renders on GitHub Actions and stores the MP4 as an artifact for seven days. The dashboard streams the artifact ZIP to the browser; extract it to get `video.mp4`.
+
+For Python-generated media, place a `requirements.txt` and `scripts/pre_render.py` in the ZIP root. The script should write generated audio or images into `public/`, or another path referenced by the Remotion entry point. Each render uses a clean runner, so dependencies and generated files are rebuilt for every upload.
 
 ## Operational notes
 

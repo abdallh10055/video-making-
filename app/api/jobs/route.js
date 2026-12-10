@@ -71,7 +71,16 @@ export async function POST(request) {
     });
     await github("/actions/workflows/render.yml/dispatches", {
       method: "POST",
-      body: JSON.stringify({ ref: branch, inputs: { job_id: id, archive_path: path, entry_point: entryPoint, composition_id: compositionId } }),
+      body: JSON.stringify({
+        ref: branch,
+        inputs: {
+          job_id: id,
+          archive_path: path,
+          entry_point: entryPoint,
+          composition_id: compositionId,
+          python_script: "scripts/pre_render.py",
+        },
+      }),
     });
 
     return Response.json({ id, status: "queued", message: "تم رفع المشروع وإرسال المهمة إلى GitHub Actions." }, { status: 202 });
