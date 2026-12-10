@@ -20,6 +20,11 @@ on:
         required: false
         default: Composition
         type: string
+      python_script:
+        description: Optional Python script to prepare audio or assets
+        required: false
+        default: scripts/pre_render.py
+        type: string
 
 permissions:
   contents: read
@@ -31,7 +36,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 240
     steps:
       - name: Checkout uploaded project archive
         uses: actions/checkout@v5
@@ -42,6 +47,11 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 24
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
 
       - name: Safely extract project
         env:
@@ -75,6 +85,22 @@ jobs:
                       with source.open(item) as source_file, target.open("wb") as target_file:
                           target_file.write(source_file.read())
           PY
+
+      - name: Install audio tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-liberation
+
+      - name: Prepare Python assets
+        working-directory: render-work/project
+        env:
+          PYTHON_SCRIPT: ${{ inputs.python_script }}
+        run: |
+          if [ -f requirements.txt ]; then
+            python -m pip install --disable-pip-version-check -r requirements.txt
+          fi
+          if [ -n "$PYTHON_SCRIPT" ] && [ -f "$PYTHON_SCRIPT" ]; then
+            echo "Running asset preparation script: $PYTHON_SCRIPT"
+            python "$PYTHON_SCRIPT"
+          fi
 
       - name: Install project dependencies
         working-directory: render-work/project

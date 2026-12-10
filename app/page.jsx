@@ -132,7 +132,7 @@ export default function Home() {
           <section className="panel upload-panel">
             <div className="section-heading">
               <div><span className="step">01</span><h2>ارفع مشروعك</h2></div>
-              <span className="small-tag">ZIP فقط · حتى 40 MB</span>
+              <span className="small-tag">ZIP فقط · حتى 40 MB · مهلة الرندر 4 ساعات</span>
             </div>
             <form onSubmit={submit}>
               <label
