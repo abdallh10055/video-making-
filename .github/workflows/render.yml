@@ -15,6 +15,11 @@ on:
         description: Remotion entry point inside the extracted project
         required: true
         type: string
+      composition_id:
+        description: Remotion Composition id
+        required: false
+        default: Composition
+        type: string
 
 permissions:
   contents: read
@@ -29,14 +34,14 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout uploaded project archive
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Safely extract project
         env:
@@ -92,19 +97,23 @@ jobs:
         working-directory: render-work/project
         env:
           ENTRY_POINT: ${{ inputs.entry_point }}
+          COMPOSITION_ID: ${{ inputs.composition_id }}
         run: |
           if [ ! -f "$ENTRY_POINT" ]; then
             echo "::error::Entry point not found: $ENTRY_POINT"
             exit 1
           fi
+          if [ -z "$COMPOSITION_ID" ]; then
+            echo "::error::No Remotion composition ID was provided."
+            exit 1
+          fi
           mkdir -p out
-          npx remotion compositions "$ENTRY_POINT" --json > /tmp/remotion-compositions.json
-          COMPOSITION_ID="$(node -e 'const fs=require("fs"); const data=JSON.parse(fs.readFileSync("/tmp/remotion-compositions.json","utf8")); const item=Array.isArray(data)?data[0]:data.compositions?.[0]; if (!item?.id) process.exit(1); process.stdout.write(item.id);')"
+          echo "Rendering composition: $COMPOSITION_ID"
           npx remotion render "$ENTRY_POINT" "$COMPOSITION_ID" out/video.mp4 --log=error
           test -s out/video.mp4
 
       - name: Upload rendered video
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: render-job-${{ inputs.job_id }}
           path: render-work/project/out/video.mp4

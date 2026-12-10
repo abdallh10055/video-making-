@@ -10,6 +10,7 @@ export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
   const [file, setFile] = useState(null);
   const [entryPoint, setEntryPoint] = useState("src/index.ts");
+  const [compositionId, setCompositionId] = useState("Composition");
   const [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,6 +78,7 @@ export default function Home() {
     const formData = new FormData();
     formData.append("project", file);
     formData.append("entryPoint", entryPoint.trim());
+    formData.append("compositionId", compositionId.trim());
     try {
       const response = await fetch("/api/jobs", {
         method: "POST",
@@ -150,6 +152,8 @@ export default function Home() {
               </label>
               <label className="field-label" htmlFor="entry-point">مسار ملف الدخول <span>مثال: src/index.ts</span></label>
               <input id="entry-point" className="text-input" value={entryPoint} onChange={(event) => setEntryPoint(event.target.value)} required />
+              <label className="field-label" htmlFor="composition-id">معرّف الـComposition <span>مثال: Composition</span></label>
+              <input id="composition-id" className="text-input" value={compositionId} onChange={(event) => setCompositionId(event.target.value)} required />
               <button className="primary-button submit-button" type="submit" disabled={busy || !file}>
                 {busy ? <><span className="spinner" /> جارٍ رفع المشروع...</> : <>ابدأ الرندر <span>←</span></>}
               </button>
