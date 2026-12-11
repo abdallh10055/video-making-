@@ -5,6 +5,29 @@ import { useEffect, useRef, useState } from "react";
 const STORAGE_KEY = "render-dashboard-password";
 const JOBS_KEY = "render-dashboard-jobs";
 const LEGACY_JOB_KEY = "render-dashboard-job";
+const PART_SIZE = 2 * 1024 * 1024;
+const MAX_FILE_SIZE = 40 * 1024 * 1024;
+
+async function readApiResponse(response) {
+  const body = await response.text();
+  let data;
+  try {
+    data = body ? JSON.parse(body) : {};
+  } catch {
+    if (response.status === 413) {
+      throw new Error("رفضت Vercel حجم الطلب. حدّث الموقع إلى إصدار الرفع المجزأ، أو حاول بملف ZIP أصغر.");
+    }
+    throw new Error(`ردّ الخادم بصيغة غير متوقعة (HTTP ${response.status}): ${body.slice(0, 180) || response.statusText}`);
+  }
+  if (!response.ok) {
+    throw new Error(data.error || `فشل الطلب (HTTP ${response.status}).`);
+  }
+  return data;
+}
+
+function pause(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
 
 export default function Home() {
   const [password, setPassword] = useState("");
@@ -31,7 +54,14 @@ export default function Home() {
       const savedJobs = localStorage.getItem(JOBS_KEY);
       const legacyJob = localStorage.getItem(LEGACY_JOB_KEY);
       const parsed = savedJobs ? JSON.parse(savedJobs) : legacyJob ? [JSON.parse(legacyJob)] : [];
-      setJobs(Array.isArray(parsed) ? parsed : []);
+      setJobs((Array.isArray(parsed) ? parsed : []).map((job) => job.status === "uploading"
+        ? {
+          ...job,
+          status: "failed",
+          failedStep: "رفع ملفات المشروع",
+          failureDetails: { summary: "انقطع الاتصال قبل اكتمال رفع المشروع. ارفع الملف مرة أخرى." },
+        }
+        : job));
     } catch {
       setJobs([]);
       setError("تعذر قراءة قائمة المهام المحفوظة في هذا المتصفح.");
@@ -48,15 +78,14 @@ export default function Home() {
     let active = true;
 
     async function refreshJobs() {
-      const pending = jobsRef.current.filter((job) => !["completed", "failed"].includes(job.status));
+      const pending = jobsRef.current.filter((job) => !["uploading", "completed", "failed"].includes(job.status));
       const updates = await Promise.all(pending.map(async (job) => {
         try {
           const response = await fetch(`/api/jobs/${job.id}`, {
             headers: { Authorization: `Bearer ${password}` },
             cache: "no-store",
           });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "تعذر تحديث حالة الرندر.");
+          const data = await readApiResponse(response);
           return data;
         } catch (requestError) {
           return { id: job.id, pollError: requestError.message };
@@ -88,10 +117,7 @@ export default function Home() {
         method: "GET",
         headers: { Authorization: `Bearer ${password}` },
       });
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "تعذر تسجيل الدخول.");
-      }
+      await readApiResponse(response);
       sessionStorage.setItem(STORAGE_KEY, password);
       setAuthenticated(true);
     } catch (requestError) {
@@ -102,24 +128,85 @@ export default function Home() {
   async function submit(event) {
     event.preventDefault();
     if (!file) return setError("اختر ملف ZIP لمشروع Remotion أولًا.");
+    if (file.size > MAX_FILE_SIZE) return setError("الحجم الأقصى للملف 40 MB.");
+    if (!file.name.toLowerCase().endsWith(".zip")) return setError("ارفع مشروع Remotion بصيغة ZIP.");
+    const header = new DataView(await file.slice(0, 4).arrayBuffer());
+    if (file.size < 4 || header.getUint32(0, true) !== 0x04034b50) {
+      return setError("الملف ليس أرشيف ZIP صالحًا.");
+    }
+
     setBusy(true);
     setError("");
-    const formData = new FormData();
-    formData.append("project", file);
-    formData.append("entryPoint", entryPoint.trim());
-    formData.append("compositionId", compositionId.trim());
+    let jobId;
     try {
-      const response = await fetch("/api/jobs", {
+      const startResponse = await fetch("/api/jobs", {
         method: "POST",
-        headers: { Authorization: `Bearer ${password}` },
-        body: formData,
+        headers: {
+          Authorization: `Bearer ${password}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ fileName: file.name, fileSize: file.size }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "تعذر بدء الرندر.");
-      setJobs((current) => [{ ...data, fileName: file.name }, ...current]);
+      const startedJob = await readApiResponse(startResponse);
+      jobId = startedJob.id;
+      setJobs((current) => [{ ...startedJob, fileName: file.name, uploadProgress: 0 }, ...current]);
+
+      for (let partIndex = 0; partIndex < startedJob.totalParts; partIndex += 1) {
+        const part = file.slice(partIndex * PART_SIZE, Math.min(file.size, (partIndex + 1) * PART_SIZE));
+        let uploaded = false;
+        let lastError;
+
+        for (let attempt = 1; attempt <= 3 && !uploaded; attempt += 1) {
+          try {
+            const partResponse = await fetch(`/api/jobs/${startedJob.id}/parts`, {
+              method: "PUT",
+              headers: {
+                Authorization: `Bearer ${password}`,
+                "Content-Type": "application/octet-stream",
+                "X-Part-Index": String(partIndex),
+                "X-Part-Count": String(startedJob.totalParts),
+                "X-File-Size": String(file.size),
+              },
+              body: part,
+            });
+            await readApiResponse(partResponse);
+            uploaded = true;
+          } catch (partError) {
+            lastError = partError;
+            if (attempt < 3) await pause(500 * attempt);
+          }
+        }
+
+        if (!uploaded) throw new Error(`تعذر رفع الجزء ${partIndex + 1} من ${startedJob.totalParts}: ${lastError.message}`);
+        const uploadProgress = Math.round(((partIndex + 1) / startedJob.totalParts) * 100);
+        setJobs((current) => current.map((job) => job.id === startedJob.id
+          ? { ...job, uploadProgress, message: `تم رفع ${partIndex + 1} من ${startedJob.totalParts} جزء.` }
+          : job));
+      }
+
+      const finalizeResponse = await fetch(`/api/jobs/${startedJob.id}/finalize`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${password}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fileSize: file.size,
+          totalParts: startedJob.totalParts,
+          entryPoint: entryPoint.trim(),
+          compositionId: compositionId.trim(),
+        }),
+      });
+      const queuedJob = await readApiResponse(finalizeResponse);
+      setJobs((current) => current.map((job) => job.id === queuedJob.id ? { ...job, ...queuedJob } : job));
       setFile(null);
       if (inputRef.current) inputRef.current.value = "";
     } catch (requestError) {
+      if (jobId) {
+        setJobs((current) => current.map((job) => job.id === jobId
+          ? { ...job, status: "failed", failedStep: "رفع ملفات المشروع", failureDetails: { summary: requestError.message } }
+          : job));
+      }
       setError(requestError.message);
     } finally {
       setBusy(false);
@@ -191,7 +278,7 @@ export default function Home() {
                 <label className="field-label" htmlFor="composition-id">معرّف الـComposition <span>مثال: Composition</span></label>
                 <input id="composition-id" className="text-input" value={compositionId} onChange={(event) => setCompositionId(event.target.value)} required />
                 <button className="primary-button submit-button" type="submit" disabled={busy || !file}>
-                  {busy ? <><span className="spinner" /> جارٍ رفع المشروع...</> : <>ابدأ عملية رندر <span>←</span></>}
+                  {busy ? <><span className="spinner" /> جارٍ رفع المشروع على دفعات...</> : <>ابدأ عملية رندر <span>←</span></>}
                 </button>
               </form>
               <div className="notice"><span>ⓘ</span><p>يمكنك إضافة مهمة أخرى أثناء عمل المهام السابقة. كل ملف ZIP يشغّل عملية مستقلة، حتى حد GitHub Actions المتاح.</p></div>
@@ -239,8 +326,13 @@ function Summary({ label, value, active = false, failed = false }) {
 
 function JobCard({ job, password, onRemove }) {
   const done = ["completed", "failed"].includes(job.status);
+  const uploading = job.status === "uploading";
   const stepCount = job.totalSteps || 0;
-  const percent = stepCount ? Math.round((job.completedSteps / stepCount) * 100) : 0;
+  const percent = uploading
+    ? job.uploadProgress || 0
+    : stepCount
+      ? Math.round((job.completedSteps / stepCount) * 100)
+      : 0;
 
   async function download() {
     try {
@@ -278,8 +370,10 @@ function JobCard({ job, password, onRemove }) {
 
       <div className="job-progress">
         <div className="progress-label">
-          <strong>{job.currentStep ? `الخطوة الحالية: ${stepLabel(job.currentStep)}` : statusDescription(job.status)}</strong>
-          {stepCount > 0 && <span>{job.completedSteps || 0} من {stepCount} خطوة مكتملة</span>}
+          <strong>{uploading ? job.message || "جارٍ رفع المشروع إلى GitHub..." : job.currentStep ? `الخطوة الحالية: ${stepLabel(job.currentStep)}` : statusDescription(job.status)}</strong>
+          {uploading
+            ? <span>{job.uploadProgress || 0}% من أجزاء الملف</span>
+            : stepCount > 0 && <span>{job.completedSteps || 0} من {stepCount} خطوة مكتملة</span>}
         </div>
         <div className="progress-track"><span className={done ? (job.status === "completed" ? "done" : "failed") : ""} style={{ width: `${done && job.status === "completed" ? 100 : percent}%` }} /></div>
         {job.status === "in_progress" && <span className="progress-caveat">هذا تقدم مراحل النظام، وليس نسبة اكتمال إطارات الفيديو.</span>}
