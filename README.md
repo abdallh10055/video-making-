@@ -11,7 +11,9 @@ A small Arabic-language web dashboard that accepts a Remotion project ZIP, start
 - Run `scripts/pre_render.py` automatically when present, to generate or prepare audio and assets before Remotion starts.
 - Provide FFmpeg and Liberation fonts on the runner.
 - Download the rendered `video.mp4` as a ZIP artifact from the dashboard.
-- Track one most-recent job per browser session.
+- Track multiple independent render jobs in the browser, including simultaneous runs.
+- Show per-step GitHub Actions status and readable error log excerpts for failed jobs.
+- Keep job history in the current browser's local storage; the Vercel environment variables do not change.
 
 It does not convert arbitrary files or arbitrary video-editing projects. The ZIP must contain a Node.js `package.json`, a working Remotion setup, and its dependencies. Rendering user-provided code executes that code in a GitHub-hosted runner; only upload projects you trust, and do not include credentials in them.
 
@@ -32,6 +34,8 @@ It does not convert arbitrary files or arbitrary video-editing projects. The ZIP
 5. Open the deployed site and sign in with `APP_PASSWORD`. Upload a ZIP with its Remotion entry file path and the exact `id` passed to `<Composition>`. For example, the ZIP's top level may contain `package.json` and `src/index.ts`, while the composition ID is `Composition`.
 
 The workflow is `.github/workflows/render.yml`. It renders on GitHub Actions and stores the MP4 as an artifact for seven days. The dashboard streams the artifact ZIP to the browser; extract it to get `video.mp4`.
+
+The dashboard refreshes active jobs every 20 seconds. Its stage indicator counts completed GitHub Actions steps; it is not a frame-accurate percentage for the video render. Failed runs show the failed step and matching log excerpts, with a link to the complete GitHub Actions log.
 
 For Python-generated media, place a `requirements.txt` and `scripts/pre_render.py` in the ZIP root. The script should write generated audio or images into `public/`, or another path referenced by the Remotion entry point. Each render uses a clean runner, so dependencies and generated files are rebuilt for every upload.
 

@@ -77,6 +77,65 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .download-button { margin-top: 15px; }
 .text-link { display: block; color: var(--accent); font-size: 10px; text-decoration: none; margin-top: 13px; }
 .secondary-link { color: #91a0b0; }
+.overview-panel { min-height: 100%; }
+.summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.summary-item { min-height: 76px; padding: 13px; border: 1px solid #25313b; background: #0d131b; border-radius: 9px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.summary-item strong { font: 700 22px "DM Sans", sans-serif; color: var(--text); }
+.summary-item span { color: var(--muted); font-size: 11px; }
+.summary-item.is-active strong { color: #eccd8d; }
+.summary-item.is-failed strong { color: #ff9999; }
+.overview-note { color: var(--muted); font-size: 11px; line-height: 1.8; margin: 15px 0 10px; }
+.runtime-note { color: var(--accent); font-size: 10px; }
+.jobs-section { margin-top: 27px; }
+.jobs-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
+.jobs-heading > div { display: flex; align-items: center; gap: 10px; }
+.jobs-heading h2 { font-size: 16px; margin: 0; }
+.jobs-count { min-width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 20px; background: #ffffff10; color: #c6d0dc; font: 11px "DM Sans", sans-serif; }
+.live-indicator { display: inline-flex; gap: 8px; align-items: center; color: #eccd8d; font-size: 11px; }
+.live-indicator .pulse { background: #eccd8d; box-shadow: 0 0 12px #eccd8d99; }
+.jobs-list { display: grid; gap: 13px; }
+.job-card { border: 1px solid #25313b; background: linear-gradient(150deg, #151c27, #10151e 75%); padding: 19px; border-radius: 12px; box-shadow: 0 12px 35px #00000014; }
+.job-card.job-failed { border-color: #9c454552; }
+.job-card-header, .job-title-wrap, .job-header-actions { display: flex; align-items: center; }
+.job-card-header { justify-content: space-between; gap: 12px; }
+.job-title-wrap { gap: 12px; min-width: 0; }
+.job-title { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.job-title strong { font-size: 13px; overflow-wrap: anywhere; }
+.job-title > span { color: var(--muted); font-size: 10px; }
+.job-title code { direction: ltr; display: inline-block; font: 10px "DM Sans", sans-serif; }
+.job-header-actions { gap: 9px; }
+.remove-job { width: 25px; height: 25px; border: 1px solid #ffffff1a; border-radius: 6px; background: transparent; color: #929cac; cursor: pointer; font-size: 18px; line-height: 1; }
+.remove-job:hover { color: #ff9999; border-color: #ff999966; }
+.job-progress { margin: 19px 0 12px; }
+.progress-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.progress-label strong { color: #d3dae4; font-size: 11px; }
+.progress-label > span { color: var(--muted); font: 10px "DM Sans", sans-serif; white-space: nowrap; }
+.job-progress .progress-track { margin-top: 9px; }
+.job-progress .progress-track span { width: 100%; background: #e4c078; opacity: .7; transition: width .3s ease; animation: none; }
+.job-progress .progress-track span.done { background: var(--accent); opacity: 1; }
+.job-progress .progress-track span.failed { background: #ff7979; opacity: 1; }
+.progress-caveat { color: #8190a1; font-size: 10px; display: block; margin-top: 7px; }
+.steps-details { border-top: 1px solid #ffffff10; margin-top: 14px; padding-top: 12px; }
+.steps-details summary { color: #b7c1ce; cursor: pointer; font-size: 11px; }
+.step-list { list-style: none; padding: 8px 0 0; margin: 0; display: grid; gap: 5px; }
+.step-row { display: grid; grid-template-columns: 19px 1fr auto; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 6px; color: #aeb8c6; font-size: 11px; }
+.step-row.step-in_progress { background: #eccd8d0d; color: #eccd8d; }
+.step-row.step-failure { background: #ff79790e; color: #ff9999; }
+.step-marker { width: 17px; height: 17px; display: grid; place-items: center; border-radius: 50%; color: #8190a1; background: #ffffff0d; font: 11px "DM Sans", sans-serif; }
+.step-success .step-marker { color: var(--accent); background: #73e2bb15; }
+.step-failure .step-marker { color: #ff9999; background: #ff79791a; }
+.step-row small { color: #8390a0; font-size: 10px; }
+.failure-box { margin-top: 15px; border: 1px solid #a34a4a55; background: #35191935; border-radius: 8px; padding: 13px; }
+.failure-box h3 { margin: 0 0 7px; color: #ffabab; font-size: 13px; }
+.failure-box p { margin: 0 0 10px; color: #c4b8b8; font-size: 11px; }
+.failure-box p strong { color: #ffd2d2; }
+.failure-box pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 270px; overflow: auto; margin: 0; padding: 11px; border-radius: 6px; color: #ffd0d0; background: #090c12c9; font: 10px/1.65 "DM Sans", monospace; }
+.inline-error { padding: 8px 10px; border-radius: 6px; color: #ffb1b1; background: #ff777710; font-size: 11px; }
+.job-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid #ffffff10; margin-top: 14px; padding-top: 12px; }
+.job-card-footer > span { color: #8e9bab; font-size: 10px; }
+.job-card-footer .text-link { margin: 0; }
+.job-card-footer .download-button { margin: 0; }
+.global-error { margin: 0 0 12px; }
 .login-panel { max-width: 460px; margin: 0 auto; }
 .panel-icon { color: var(--accent); font-size: 25px; margin-bottom: 10px; }
 .login-panel > p { color: var(--muted); font-size: 12px; margin: 7px 0 18px; }
@@ -92,6 +151,13 @@ footer { color: #637081; font-size: 10px; text-align: center; margin-top: 30px; 
   .hero { padding: 47px 4px 32px; }
   .hero p { font-size: 12px; }
   .workspace { grid-template-columns: 1fr; }
+  .jobs-heading { align-items: flex-start; }
   .panel { padding: 19px; }
   .empty-state { min-height: 170px; }
+  .job-card { padding: 15px; }
+  .job-card-header { align-items: flex-start; }
+  .job-header-actions { flex-direction: column-reverse; align-items: flex-end; gap: 7px; }
+  .progress-label { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .step-row { grid-template-columns: 19px 1fr; }
+  .step-row small { grid-column: 2; }
 }
