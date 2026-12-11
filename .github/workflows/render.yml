@@ -8,8 +8,13 @@ on:
         required: true
         type: string
       archive_path:
-        description: Repository path to the uploaded ZIP archive
+        description: Repository path to the uploaded ZIP or chunk directory
         required: true
+        type: string
+      part_count:
+        description: Number of uploaded ZIP parts (0 for a single ZIP file)
+        required: false
+        default: "0"
         type: string
       entry_point:
         description: Remotion entry point inside the extracted project
@@ -56,15 +61,35 @@ jobs:
       - name: Safely extract project
         env:
           ARCHIVE_PATH: ${{ inputs.archive_path }}
+          PART_COUNT: ${{ inputs.part_count }}
         run: |
           python3 - <<'PY'
           import os
           import pathlib
           import zipfile
+          import tempfile
 
-          archive = pathlib.Path(os.environ["ARCHIVE_PATH"])
+          archive_source = pathlib.Path(os.environ["ARCHIVE_PATH"])
+          part_count = int(os.environ.get("PART_COUNT", "0"))
+          if archive_source.is_file():
+              archive = archive_source
+          elif part_count > 0:
+              parts = sorted(archive_source.glob("part-*.zipchunk"))
+              if len(parts) != part_count:
+                  raise SystemExit(f"Expected {part_count} upload parts, found {len(parts)}.")
+              archive = pathlib.Path(tempfile.gettempdir()) / "remotion-project.zip"
+              with archive.open("wb") as target:
+                  for part in parts:
+                      with part.open("rb") as source:
+                          while chunk := source.read(1024 * 1024):
+                              target.write(chunk)
+          else:
+              raise SystemExit(f"Project archive not found: {archive_source}")
+
           destination = pathlib.Path("render-work/project").resolve()
           destination.mkdir(parents=True, exist_ok=True)
+          if archive.stat().st_size < 4:
+              raise SystemExit("The uploaded ZIP is empty or incomplete.")
           with zipfile.ZipFile(archive) as source:
               if len(source.infolist()) > 10000:
                   raise SystemExit("The ZIP contains too many files.")
